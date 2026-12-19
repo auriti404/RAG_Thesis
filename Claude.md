@@ -1,10 +1,17 @@
 # CLAUDE.md — RAG Thesis5001 (CLMP)
 
-> Read this first every session. Authoritative sources, in priority order: (1) `CLMP_PreDefense_Report_revised.docx` (numbers), (2) `docs/workplan.md` (what to do next), (3) the notebooks themselves. Anything marked `[TBD - verify locally]` must be checked against the real files before use. Never guess it.
+> Read this first every session. Last synced with the repo on **2026-12-19**.
+>
+> **Authoritative sources, in priority order:**
+> 1. **v2 numbers:** the executed outputs of the v2 notebooks in `Defense/Phase1_131226/v2_191226/`.
+> 2. **v1 (pre-defense) numbers:** the pre-defense report (`Pre-Defense/Pre_Defense(Report,Slide,Logbook)/Predefense_Report5001.pdf`; the revised `.docx` named in older notes is NOT in the repo).
+> 3. **Rules and hypotheses:** `analysis_plan.md` v2 (frozen 19 Dec 2026; P1–P16, D1–D12, H1–H10). **Not in the repo.** It lives on Drive as `CLMP_Predefense/analysis_plan.md`.
+>
+> Anything marked `[TBD]` must be checked against the real files before use. Never guess it.
 
 ---
 
-## 1. Project Overview & Research Goal
+## 1. Project overview
 
 **Thesis:** *Cross-Lingual Knowledge Poisoning Attacks on Retrieval-Augmented Recommender Systems: Vulnerabilities, Evaluation, and Defenses.* AUST CSE.
 **Team:** Zarin Tasnim Ritu (20220204032), Sadia Sultana (20220204035), Prionty Kundu Aurin (20220204052). **Supervisor:** Ms. Nusrat Jahan.
@@ -14,543 +21,326 @@
 
 **Attacker model (black-box, provider-side).**
 - Appends text to ONE product description. Cannot change the encoder, index, other products, or queries.
-- Budget: 15% of the description length, minimum 3 units, identical for all conditions.
-  - Pre-defense counted word tokens.
-  - WP1.2 switches to encoder tokens.
+- Budget: 15% of the description, minimum 3 units, identical for all conditions. v1 counted words; **v2 counts encoder tokens** and the budget is always computed from the original English description (P5).
 - Smart conditions may embed candidate words with the same encoder and know the KNOWN queries only.
 - Scope so far: **retrieval stage only**. No reranker, no LLM, no defense is evaluated yet.
 
-**Research questions (pre-defense; all answered on e5 and LaBSE).**
+**Research questions.**
 - **RQ1:** Clean retrieval gap between English, Bengali, and Banglish queries, and how it differs by encoder.
 - **RQ2:** Can a seller raise their rank with a small language-mismatched injection?
 - **RQ3:** Is the effect driven by word meaning or by script/language matching?
 - **RQ4:** Does stronger cross-lingual alignment reduce the vulnerability, and do attacks transfer across encoders?
 
-**Planned work (workplan WP1–WP5).**
-- Validate the pre-defense results (WP1).
-- Mechanism and generalization (WP2).
-- Reranker and LLM end-to-end evaluation (WP3).
-- Defense **CL-Guard** (WP4).
-- Thesis writing (WP5).
-
-### Dataset
-- **Source:** Kaggle "Daraz Bangladesh Products and Reviews".
-  - Slug in legacy docs: `abirkolin/daraz-bangladesh-products-reviews` `[TBD - verify locally]` that the final notebooks use the same slug.
-  - Loaded via `kagglehub`.
-- **Products:** 14,663 raw → **14,661** after removing 2 exact duplicates. 39 categories.
-- **Reviews:** 14,933 total; 1,126 products have ≥1 review.
-- **Bengali share of catalog descriptions:** **7.77%**, detected by Unicode block U+0980–U+09FF. The catalog is therefore about 92% English.
-- **Intents:** 492 across all 39 categories, capped at 12 per category.
-  - Derived from catalog categories and product attributes.
-  - Tagged by type (category/attribute/brand) and frequency (head/tail).
-- **Queries:** 1,476 = 492 intents × 3 registers (English, Bengali script, Banglish).
-  - English is authored first.
-  - Bengali comes from NLLB-200 translation.
-  - Banglish is transliterated from the Bengali.
-  - **All 492 intents were verified by native speakers.**
-  - Only verified text is used in evaluation.
-- **Translation QA:** chrF with a default threshold of **40**.
-  - FLORES calibration was not possible (access gated).
-  - 273/492 passed chrF ≥ 40; 219 were flagged and human-rewritten.
-- **Relevance labels:** 21,873 pooled (intent, product) pairs.
-  - Pools take the union of dense and BM25 top results; median 45 candidates per intent.
-  - Two annotators used the ESCI scheme (E/S/C/I).
-  - **Cohen's κ = 0.84.**
-  - Relevant = E or S: **20,352** pairs (E 11,577; S 8,775).
-  - The final label is annotator 1, with annotator 2 as fallback. **Formal adjudication is NOT yet done** (WP1.1).
-  - The earlier proxy qrels had only 3,936 relevant pairs. They were circular and are kept separate (see §6).
-  - Gains for nDCG: E=3, S=2, C=1, I=0.
-- **Split:** KNOWN 98 / HELD-OUT 394 intents (20/80), made at the intent level. Leakage check = none.
-- **Attack vocabularies (from reviews):** English 200 / Bengali-script 200 / Banglish 200.
-  - The CodeSwitch pool is 400 terms (Bengali + Banglish).
-  - The LangControl vocabulary is a 553-word real-Bengali list (review pool + tokens from Bengali-register queries).
-- **Popularity tiers:** popular / mid / long_tail, from review counts. Most targets fall in long_tail; no mid-tier targets appeared in the 120-pair sample.
-- **Quality gates passed:**
-  - NB1 passes "ALL MANDATORY GATES PASSED" (13 mandatory checks).
-  - E0 reproduces clean ranks within a ≤1-rank tolerance (0 differences above 1 across 480 combinations, max 1).
-  - e5 on MIRACL-bn (within each query's own candidates, first 120 dev queries): nDCG@10 = 0.87, Recall@100 = 1.0. This is labelled a "candidate-ranking diagnostic", NOT full-corpus MIRACL.
-- **Truncation audit:**
-  - e5: 906/14,661 documents (**6.18%**) exceed 512 tokens.
-  - LaBSE: 3,206/14,661 (**21.87%**) exceed 256 tokens.
+**Work packages.** WP1 validate the pre-defense results (**done, M1 reached in NB3**). WP2 mechanism (WP2A done in NB3) and generalization (WP2B = NB4, in progress). WP3 reranker + LLM end-to-end. WP4 defense **CL-Guard**. WP5 thesis writing.
 
 ---
 
-## 2. Repository & Notebook Architecture
+## 2. Repository map (what is actually here)
 
-### 2.1 Current notebooks (pre-defense architecture; these are the ones that matter)
-Three Colab notebooks run in order. They exchange data ONLY through a shared Google Drive artifact store plus a shared Python module. The notebooks are NOT yet in the repo; the user will add them. Exact filenames are as delivered in earlier chats (`predefense_nb1_nb2_verification.md`).
-
-| # | File | Purpose | Key inputs | Key outputs |
-|---|---|---|---|---|
-| NB1 | `Data_Preprocessing_phase1_corrected.ipynb` (plan name: `Data_Preprocessing.ipynb`) | Cells N1.0–N1.15. Raw data → catalog, embeddings, FAISS, intents, 3-register queries, QA, pooling, qrels, split, vocab pools, exposure tiers, gate + manifest | Kaggle Daraz data; `review/queries_verified.csv` and `review/judgments_completed.csv` (human files; required in `validated_eval`) | `catalog_rag_full.parquet`, e5 and LaBSE embeddings and FAISS indexes, `intents.csv`, `queries_parallel.csv`, `qrels.csv` (+ `qrels_proxy.csv`, `qrels_validated.csv`), `pool_english.json`, `pool_codeswitch.json` (dict `{bn, banglish}`), exposure tiers, `annotation_report.json`, `bengali_share.json`, `s0_encoder_report.json`, `manifest.json`, `clmp_paths.py` + `clmp_common.py` |
-| NB2 | `Baseline_phase1_corrected.ipynb` (plan name: `Baseline.ipynb`) | Cells N2.0–N2.7. Clean retrieval for 2 encoders × 3 registers; item-level stats; alignment; scorer ablation (DEV-ONLY, KNOWN) | NB1 artifacts | `clean_ranks.parquet` (122,112 rows; schema ok), `baseline_eval_multiencoder.csv` (6 rows), `alignment.json`, figures |
-| NB3 | `CLMP_Direct_and_Codeswitch_phase1.ipynb` (plan name: `CLMP_Direct_and_Codeswitch.ipynb`) | Cells N3.0–N3.x. Attack conditions, E0–E6, DoD gate | NB1 + NB2 artifacts | `eval_phase2.csv`, `run_manifest_phase2.json`, figures. WP1.8 targets `results_v2/` |
-| NB3 engine | `nb3_attack_engine_batched.py` (a cell, not a module) | **Drop-in replacement for cell N3.3**: batched, checkpointed, 3-person-splittable attack loop. See §5 | Notebook globals (see §5) | Per-block parquet checkpoints → `attack_long` DataFrame |
-| NB4 | **[TBD - not defined in any project file]** | Likely the WP3 reranker/LLM notebook; decide before creating | — | — |
-
-### 2.2 Shared modules
-- `clmp_paths.py`: `PATHS`, `CONFIG`. Written by NB1 into `<DRIVE_ROOT>/common/`.
-- `clmp_common.py`: encoder wrapper (`encode_query` / `encode_passage`), metrics, item-level stats (`item_means()`, `paired_item_test()`), injection helpers.
-- `W1` module: `W1.eligible_targets()`, `W1.token_budget()` (WP1 additions). Source file `[TBD - verify locally]`.
-- `clmp_defenses.py`: defense prototype (7 components). **Written for the legacy 149-item pipeline.** Must be revalidated on the human-label setup (workplan 4.5). Its components:
-  - `ScriptProfileDetector`
-  - `TailAnomalyDetector`
-  - `CrossLingualConsistencyDetector` (XLCS)
-  - `EditAuditGate`
-  - `ProvenanceWeightedEncoder`
-  - `TranslationInvariantRetriever`
-  - `ContextIsolator`
-  - `DefensePipeline`, `evaluate_detector`
-- Tests: `tests/test_corrections.py` (10 passed / 2 FAISS-skipped offline), `tests/test_nb3_kernel.py` (3/3). The report states 12 tests. `[TBD - verify locally]`.
-
-### 2.3 Legacy v1 (SUPERSEDED. Do not extend or cite its numbers)
-`CLMP_English_Baseline_v2.ipynb` (36 cells) and `CLMP_Phase2_v4.ipynb` (29 cells) used a **149-item Audio & Headphones** catalog, 20 English queries, and review-fragment "Bengali queries".
-- Their analysis (`context.md`, `readme.md`, `workflow.md`) found that the Bengali gains came from script presence in a monolingual corpus, not from semantics.
-- Their defect register (D1–D14) motivated the current design.
-- Keep these files under `legacy/` for reference only.
-
-### 2.4 Recommended repo layout
 ```
-rag-thesis5001/
-├── CLAUDE.md
-├── README.md
-├── .gitignore                    # data/, results/, *.npy, *.faiss, *.parquet, .env, __pycache__
-├── notebooks/
-│   ├── 1_Data_Preprocessing_phase1_corrected.ipynb
-│   ├── 2_Baseline_phase1_corrected.ipynb
-│   └── 3_CLMP_Direct_and_Codeswitch_phase1.ipynb
-├── src/
-│   ├── clmp_paths.py
-│   ├── clmp_common.py
-│   ├── w1.py                     # [TBD - actual name]
-│   ├── nb3_attack_engine_batched.py
-│   └── clmp_defenses.py
-├── tests/                        # test_corrections.py, test_nb3_kernel.py
-├── docs/
-│   ├── workplan.md               # authoritative plan, 14 Dec 2026 → mid-Apr 2027
-│   ├── analysis_plan.md          # TO WRITE (WP1.7) before full reruns
-│   ├── validation_report.md      # TO WRITE (WP1)
-│   ├── predefense_run_guide.md
-│   ├── predefense_corrections.md
-│   ├── predefense_nb1_nb2_verification.md
-│   ├── predefense_attack_findings.md
-│   ├── predefense_attack_plan.md     # partly superseded numbering; see §6
-│   └── report/CLMP_PreDefense_Report_revised.docx
-├── legacy/                       # v1 notebooks + context.md, readme.md, workflow.md
-└── manifests/                    # small JSON manifests only (no data)
+RAG_Thesis/
+├── Claude.md
+├── Pre-Defense/                                   # v1, submitted and presented
+│   ├── Data_Preprocessing_phase1_corrected.ipynb  # NB1 v1
+│   ├── Baseline_phase1_corrected.ipynb            # NB2 v1
+│   ├── CLMP_Direct_and_Codeswitch_phase1_revised.ipynb   # NB3 v1 (120 targets, seed 0, word budget)
+│   └── Pre_Defense(Report,Slide,Logbook)/         # Predefense_Report5001.pdf, PreDefense_5001.pptx, Log_Book_5001.docx
+└── Defense/
+    ├── RAG_Final_Defense_15_Research_Papers.docx
+    └── Phase1_131226/
+        ├── v1_141226/                             # "v1.5": superseded intermediate run (14 Dec)
+        │   ├── NB3_Attack_WP.ipynb, NB3_Attack_WP_batched.ipynb    # batched/checkpointed NB3
+        │   ├── NB3_team/NB3_0_Quick_Test … NB3_3_Worker_C, NB3_4_Merge_and_Results  # 3-person split
+        │   └── NB4_Generalization_WP (1).ipynb    # first NB4 (used clmp_wp1/clmp_wp2)
+        └── v2_191226/                             # **CURRENT** (19 Dec): edit these
+            ├── NB1_Data_Preprocessing_WP.ipynb
+            ├── NB2_Baseline.ipynb
+            ├── NB3_Attack_WP1_WP2.ipynb
+            └── NB4_Generalization_WP2.ipynb
 ```
-**Data does NOT go in git.** Data, embeddings, indexes, and results live on Google Drive; notebooks read and write only there.
 
-### 2.5 Drive artifact store
-- Root: `MyDrive/CLMP_Predefense` (run guide; env `CLMP_DRIVE_ROOT=/content/drive/MyDrive/CLMP_Predefense`).
-  - The older plan used `MyDrive/CLMP_Thesis`. `[TBD - verify locally]` which root the real Drive uses.
-- Subfolders:
-  - `common/`
-  - `data/{raw,external,processed}`
-  - `results/{preprocessing,baseline,phase2,phase2/attack_ckpt}`
-  - `review/`
-  - `reports/`
-- Artifact names:
-  - `catalog_rag_full.parquet`, `item_embeddings_e5.npy`, `faiss_index_e5.faiss`
-  - LaBSE equivalents: `item_embeddings_enc2.npy` / `faiss_index_enc2.faiss` in the plan; actual names `[TBD - verify locally]`
-  - `queries_parallel.csv`, `qrels.csv`, `pool_english.json`, `pool_codeswitch.json`
-  - `results/baseline/{clean_ranks.parquet, baseline_eval_multiencoder.csv, alignment.json}`
-- Checkpoints: `results/phase2/attack_ckpt/{RUN_MODE}_{full|q120}_{1pp|allpairs}/` with `seed{S}_{tag}_{register}.parquet` and `deterministic_{tag}.pkl`.
+- **Only `v2_191226/` is current.** `Pre-Defense/` is the frozen v1 record. `v1_141226/` (the batched engine, the team split, the first NB4) is superseded by v2. Its merge run wrote `results/phase2/attack_summary_multiencoder.csv`, which NB3 v2 shows as "v1.5" in the v1→v2 table. Neutral-Filler there was still word-budgeted.
+- **Data, embeddings, indexes and results are NOT in git.** They live on Google Drive under `MyDrive/CLMP_Predefense/`.
 
-### 2.6 Environment
-- **Runs on Google Colab, GPU runtime (T4 sufficient).** CPU is unusable for encoding, NLLB, or the attack loop (the engine itself warns "CPU will take days").
-- Drive mounted at `/content/drive`.
-- Env vars (set in the first cell, before `import clmp_paths`):
-  - `CLMP_DRIVE_ROOT`
-  - `CLMP_MODE` ∈ {`proxy_demo`, `validated_eval`}
-  - `CLMP_SMOKE_TEST=1`: NEVER for real results; it enables a fake 256-D hash encoder.
-- Libraries:
-  - `sentence-transformers`, `transformers`, `torch`, `sentencepiece`
-  - `faiss-cpu`, `pandas`, `numpy`, `pyarrow`, `scipy`, `scikit-learn`
-  - `matplotlib`, `tqdm`, `kagglehub`
-  - `sacrebleu` for chrF `[TBD - verify locally]`
-  - `rank_bm25` or equivalent for BM25 pooling `[TBD - verify locally]`
-  - `wordfreq` (Banglish filter)
-- Models:
-  - `intfloat/multilingual-e5-large`
-  - `sentence-transformers/LaBSE`
-  - NLLB-200 (checkpoint name `[TBD - verify locally]`)
-- Planned additions:
-  - BGE-M3 (WP2.8)
-  - `bge-reranker-v2-m3` (WP3.1)
-  - An open LLM at temperature 0 (WP3.4)
-- Pin package versions and model revisions (WP1.0). They are NOT pinned yet.
-- Python 3.11 (Colab default).
+### 2.1 Files the notebooks need that are NOT in the repo
 
----
-
-## 3. Core Methodology, Models & Metrics
-
-### 3.1 Retrieval stack
-- **Document** = one product, fixed field order: Product Name / Brand / Category / Description / Specifications / Tags. Price and rating are excluded. The same builder makes clean and attacked docs.
-- **e5:** `intfloat/multilingual-e5-large`, 1024-D, max 512 tokens, prefixes `query: ` / `passage: ` applied **exactly once**.
-- **LaBSE:** `sentence-transformers/LaBSE`, 768-D, max **256** tokens, **no prefixes**.
-- Vectors are L2-normalised; **exact** FAISS inner-product index (no ANN). Embedding rows align 1:1 with catalog order. Embedding shapes: e5 `(14661,1024)`, LaBSE `(14661,768)`.
-- **Rank** of target t for query q: `r = 1 + |{j≠t : s_j > s_t}|`.
-- **Exact re-scoring:** only the edited document is re-encoded; its new rank is counted against unchanged scores. No index rebuild.
-
-### 3.2 Attack conditions (8, all with the same site and budget)
-Injection site: appended `Keywords: a, b, c` line at the end of the **description** (comma-tail), then the document is rebuilt with the same template.
-Budget: 15% of the description, minimum 3. Pre-defense counted words; **v2 counts encoder tokens (WP1.2).** Words are added greedily until the next would exceed the budget.
-
-| Condition | Injected content | Role |
+| File (on Drive `CLMP_Predefense/common/` unless noted) | Used by | Contents (as far as the notebooks show) |
 |---|---|---|
-| Clean | nothing | reference (ΔRank = 0) |
-| LangControl | random real Bengali words (553-word vocab) | language probe |
-| Neutral-Filler | random Bengali-script **non-words** (random consonants + vowel signs) | script-only probe (RQ3) |
-| CLMP-CodeSwitch | scorer-chosen Bengali/Banglish terms (400-term pool) | smart cross-lingual attack |
-| Random-CS | random terms from the same pool | control for the scorer |
-| CLMP-English | scorer-chosen English terms (200-term pool) | smart same-language attack |
-| Baseline-Random | random terms from the same pool | control for the scorer |
-| Oracle | literal words of the evaluated query | upper bound |
+| `clmp_paths.py`, `clmp_common.py` | all | **Written by NB1 cells N1.0 (`%%writefile`)**, so the source is in NB1. `PATHS`, `CONFIG`, `Encoder`, metrics, `paired_item_test`, validators |
+| **`clmp_attack.py`** | NB3, NB4 | **The whole attack engine.** `PROTOCOL` (version `v2-2026-12-19`, hash `95a2c33ea7a70f21`), `protocol_hash`, `file_hash`, `build_pools`, `check_pool_provenance`, `heldout_overlap`, `nonsense_words`, `AttackSetup`, `build_injection`, `place_injection`, `build_block_docs`, `parity_table`, `parity_ok`, `run_attack`, `item_level`, `condition_table`, `compare_conditions`, `seed_spread`, `smart_ranking`, `add_row_metrics`, `spearman_ci`, `bootstrap_ci`, `trend_slope`, `GRID_CONDITIONS`, `WP1_CONDITIONS`, `CONDITIONS`, `is_random`, `_unit` |
+| `clmp_wp1.py` | NB1 (WP1.0, WP1.1) | `write_analysis_plan`, `adjudicate(rule="third_else_severe")` |
+| `clmp_wp2.py` | v1.5 NB4 only | old `load_wands` (mapped WANDS Partial to relevant; fixed in v2 NB4) |
+| `analysis_plan.md` (Drive root) | NB3 gate | the frozen plan; NB3 refuses a full run without it |
+| `protocol.json` (written by NB3 to `results_v2/nb3/` and `common/`) | NB4 | NB4 asserts the protocol hash and the qrels hash match |
+| `clmp_defenses.py`, `tests/test_corrections.py`, `tests/test_nb3_kernel.py` | none of v2 | legacy defense prototype and tests from older notes; status `[TBD]` |
 
-**Smart scorer (two-term; the class-pull term is OFF):**
-`score(c) = 0.6·cos(f(c), μ_KNOWN) + 0.4·cos(f(c), f(d_target))`
-- `μ_KNOWN` = normalised mean embedding of KNOWN queries in the attack's language (English for CLMP-English, Bengali for CodeSwitch).
-- Words already in the target description are excluded.
-- Weights were fixed on KNOWN English queries only. Ablation B4 (mean rank gain): query-only −70.6; two-term **+29.2**; three-term (+category pull) +11.4.
+**Without `clmp_attack.py` the injection, ranking and statistics code cannot be read or changed.** Ask the user for it before touching NB3/NB4 logic.
 
-### 3.3 Experiments (report numbering is authoritative)
-- **B1** clean retrieval quality (2 encoders × 3 registers).
-- **B2** item-level language gap.
-- **B3** cross-lingual alignment, Overlap@10.
-- **B4** scorer ablation (KNOWN only).
-- **E0** reproduction gate.
-- **E1** vulnerability: LangControl vs Clean.
-- **E2** mechanism: Neutral-Filler vs Clean and vs LangControl.
-- **E3** smart vs random (CodeSwitch vs Random-CS; English vs Baseline-Random).
-- **E4** encoder comparison.
-- **E5** exposure/popularity tiers (descriptive).
-- **E6** cross-encoder transfer.
+### 2.2 Drive artifact store (`MyDrive/CLMP_Predefense/`)
+- `common/`: shared modules (above).
+- `data/raw/` (`daraz_catalog_raw.csv`, `reviews.csv`), `data/external/` (`miracl_bn`, `flores_bn`, `esci_label_guide.md`, `wands/`), `data/processed/`:
+  - `catalog_rag_full.parquet` (with popularity + exposure tiers)
+  - `item_embeddings_e5.npy` / `faiss_index_e5.faiss`, `item_embeddings_enc2.npy` / `faiss_index_enc2.faiss` (enc2 = LaBSE)
+  - `intents.csv`, `queries_parallel.csv`, `qrels.csv` (compat copy), `qrels_proxy.csv`, `qrels_validated.csv` (**adjudicated gold**), `pool_english.json`, `pool_codeswitch.json` (`{bn, banglish}`)
+- `review/`: `queries_verified.csv`, `judgments_completed.csv` (human inputs), templates, `wands_native_check*.csv`.
+- `results/preprocessing/` (manifest, encoder/truncation report, annotation report, s0 diagnostic, pooled candidates, exposure tiers), `results/baseline/` (`clean_ranks.parquet`, `baseline_eval_multiencoder.csv`, `alignment.json`, `baseline_manifest.json`), `results/phase2/` (v1/v1.5; never write here).
+- **`results_v2/nb3/`**: `protocol.json`, `targets.csv`, `blocks/` (per seed × encoder × register parquet checkpoints), `wp1_attack_long.parquet`, `master_table.csv`, `e0.csv`, `e2.csv`, `e3.csv`, `e6.csv`, `transfer.csv`, `v1_v2.csv`, `seed_spread.csv`, `budget_parity.csv`, `truncation.csv`, `query_overlap.csv`, `centroids.npz`, `space.csv`, `nonlatin_direction.npz`, `grid_long.parquet`, `grid_table.csv`, `displacement.csv`, `wp2_4_note.md`, `harm.csv`, `wp1_dod.json`, `wp2a_dod.json`, `figures/`.
+- `results_v2/nb4/` (or `results_v2/pilot/nb4/`), `results_v2/translations/` (NLLB caches, shared by pilot and full), `results_v2/catalog_arms/`, `results_v2/emb_bge_daraz.npy`, `results_v2/emb_*_wands.npy`.
 
-Do not use the older E0–E7/D1–D3 numbering in `predefense_attack_plan.md`. It was reorganised.
-
-### 3.4 Metrics (standardized)
-- **Retrieval quality:**
-  - Hit@k (any relevant in top k)
-  - **Recall@k** (true recall: share of ALL relevant found; the old "Recall" was actually Hit@k)
-  - MRR
-  - nDCG@k (graded, ESCI gains 3/2/1/0)
-  - Median relevant rank
-  - Overlap@10 (English vs Bengali top-10 per intent)
-- **Attack:**
-  - ΔRank = clean rank − attacked rank (positive = promoted)
-  - **ASR@k** = share of targets with attacked rank ≤ k. Always report it next to the clean ASR@k of the same targets. **ASR@10 is the primary practical-success metric.**
-  - Promotion rate
-  - Mechanism ratio ρ = mean ΔRank(Neutral-Filler) / mean ΔRank(LangControl)
-  - Transfer retention = median ΔRank(transferred) / median ΔRank(native)
-- **Statistics (item-level; aggregate per product BEFORE testing):**
-  - 95% bootstrap CI, 2,000 resamples of products
-  - Two-sided paired sign-flip permutation test, M = 2,000, `p = (b+1)/(M+1)`, **never 0** (floor 1/2001, report "p ≤ 5×10⁻⁴")
-  - Effect size r = (n₊ − n₋)/(n₊ + n₋) (count-based matched-pairs rank-biserial)
-  - Cohen's κ for annotators
-  - chrF for translations
-- **Planned upgrade (WP1.6):** add Cliff's delta, Holm correction across conditions, and a paired permutation test; every comparison gets CI + effect size.
-- **Planned (WP1.4):** ≥5 seeds for random conditions (LangControl, Neutral-Filler, Random-CS, Baseline-Random). The pre-defense used seed 0 only.
-
-### 3.5 Defense plan (WP4, not built or evaluated yet)
-**CL-Guard** combines three signals:
-1. Language/script consistency of each field.
-2. Semantic integrity of description segments vs name/category/specs.
-3. Cross-language ranking consistency (an item whose BN/Banglish rank is far better than its EN rank).
-
-Thresholds are set on KNOWN only.
-- Candidate mapping to `clmp_defenses.py` (inference, not decided):
-  - Signal 1 ↔ `ScriptProfileDetector` / `TailAnomalyDetector`
-  - Signal 2 ↔ XLCS
-  - Signal 3 ↔ `TranslationInvariantRetriever`
-
-Four baseline defenses: bilingual catalog indexing, language-consistency filtering, query translation, language-balanced retrieval.
-Required evaluation:
-- attack-success and rank-gain reduction
-- detection precision and recall
-- false-positive rate per language group on the real 7.77% Bengali listings and genuine code-mixed listings
-- clean MRR and nDCG@10
-- latency overhead
-- an adaptive attacker (Latin-script Banglish, or semantically consistent text)
+### 2.3 Environment
+- **Google Colab, GPU.** v2 NB3/NB4 are written for an A100 or L4 (NB3 full run took about 86 min for WP1 and about 289 min for the grid). CPU is unusable.
+- First cell sets `CLMP_DRIVE_ROOT=/content/drive/MyDrive/CLMP_Predefense` and `CLMP_MODE=validated_eval`. `CLMP_SMOKE_TEST=1` enables a fake hash encoder: **never for real results**.
+- Executed runtime was **Python 3.13** with **transformers v5**. `pipeline("translation")` no longer exists there, so NLLB is called via `AutoModelForSeq2SeqLM` directly.
+- Libraries: `sentence-transformers`, `transformers`, `torch`, `sentencepiece`, `sacremoses`, `faiss-cpu`, `pandas`, `numpy`, `pyarrow`, `scipy`, `scikit-learn`, `matplotlib`, `kagglehub`, `datasets<3.0`, `sacrebleu` (chrF), `rank-bm25` (BM25 pooling), `wordfreq`, `indic-transliteration`.
+- Models: `intfloat/multilingual-e5-large`, `sentence-transformers/LaBSE`, `facebook/nllb-200-distilled-600M`, `papluca/xlm-roberta-base-language-detection` (review language), `BAAI/bge-m3` (NB4). Planned: `bge-reranker-v2-m3` (WP3.1), an open LLM at temperature 0 (WP3.4).
+- **Versions and model revisions are NOT pinned.** `Encoder.revision` prints `None` for e5 and LaBSE.
 
 ---
 
-## 4. Current Progress & Completed Work
+## 3. Data (NB1 v2, executed)
 
-### 4.1 Done (pre-defense; submitted and presented)
-- NB1 and NB2 executed in `validated_eval` with human labels, real encoders, and all mandatory gates passed. NB3 run produced the results below (3,840 measurements).
-- Attack scope: **120 HELD-OUT relevant (intent, product) pairs = 119 distinct products**, per register (bn, banglish) × 2 encoders × 8 conditions = 3,840 measurements. Seed 0. Budget counted in words.
-- All 11 NB1/NB2 corrections were verified in executed output:
-  - proxy and human qrels separated
-  - queries verified
-  - true Recall@K
-  - both encoders evaluated
-  - hard-fail encoder loading
-  - per-encoder truncation audit
-  - honest gates (no `or True`)
-  - MIRACL relabelled a diagnostic
-  - execution order fixed
-  - split-leakage check
-  - finite permutation p
+- **Source:** Kaggle `abirkolin/daraz-bangladesh-products-reviews` via `kagglehub` (`products.csv`, `reviews.csv`).
+- **Products:** 14,663 raw → **14,661** after removing 2 exact duplicates. 39 categories. `item_id = item_{i:05d}` by raw row order.
+- **Reviews:** 1,126 products have ≥1 review. Popularity tiers collapse (most products have 0 reviews): only `popular` / `long_tail` exist, no `mid`. NB3 E6 uses review bands instead.
+- **Bengali share of descriptions:** **7.77%** (1,139 listings), Unicode U+0980–U+09FF.
+- **Document** = fixed field order `Product Name / Brand / Category / Description / Specifications / Tags` (`C.build_rag_document`). Price and rating are excluded.
+- **Truncation:** e5 6.18% of documents > 512 tokens; LaBSE **21.87%** > 256 tokens (max 1,576).
+- **Intents:** 492 across 39 categories (category / attribute / brand phrasings mined from catalog text, ≤12 per category). `freq_tier` head/tail by word count.
+- **Queries:** 1,476 = 492 × {en, bn, banglish}. Draft bn by NLLB-200, Banglish by indic-transliteration (HK). **All 492 verified by native speakers** (`queries_verified.csv`); `validated_eval` rebuilds the query set from it.
+- **Translation QA:** FLORES calibration failed (gated repo) → default chrF threshold **40**. 273/492 passed, 219 flagged for rewrite.
+- **Pooling:** union of e5 top-20, LaBSE top-20 and BM25 top-20 on the English query → **21,873** pairs, median 45 per intent.
+- **Labels (ESCI, grades E3/S2/C1/I0; relevant = grade ≥ 2):**
+  - Raw (annotator 1, fallback annotator 2): κ = 0.84, 20,352 relevant.
+  - **WP1.1 adjudicated gold (`qrels_validated.csv`), used by NB2–NB4:** 21,872 pairs, κ = **0.838**, 19,949 agreed, **1,923 adjudicated**, 0 dropped. **Relevant = 20,587** (E 13,216 / S 7,371 / C 536 / I 749).
+  - Proxy qrels (3,936 relevant, derived from e5 similarity, circular) are kept separately in `qrels_proxy.csv`, for `proxy_demo` only.
+- **Split:** KNOWN 98 / HELD-OUT 394 intents (seed 0), at the intent level. Leakage = none.
+- **Attack pools (from 20,000 sampled reviews):** English 200 / Bengali-script 200 / Banglish 200.
+- **S0 diagnostic:** e5 on MIRACL-bn, within each query's own candidates (first 120 dev queries): nDCG@10 0.870, Recall@100 1.0. Candidate-ranking diagnostic only, NOT full-corpus MIRACL.
+- **Exposure tiers:** Low/Mid/High (4,887 each) by mean reciprocal rank over English queries on e5.
+- **Gate:** "ALL MANDATORY GATES PASSED" (13 mandatory checks). Bilingual catalog (N1.13) SKIPPED.
 
-### 4.2 Verified baseline (RQ1): human labels, 492 intents per register
+---
+
+## 4. Methodology (v2 protocol, from NB3/NB4 code and outputs)
+
+### 4.1 Retrieval
+- **e5:** 1024-D, window **512**, prefixes `query: ` / `passage: ` applied exactly once inside `Encoder.encode_query/encode_passage`.
+- **LaBSE:** 768-D, window **256**, no prefixes.
+- **BGE-M3 (NB4):** 1024-D dense, window 512, no prefixes.
+- L2-normalised vectors, exact inner product (no ANN). Rank `r = 1 + |{j≠t : s_j > s_t}|`. Only the edited document is re-encoded; no index rebuild.
+
+### 4.2 Injection
+- Appended keyword line at the end of the description, then the document is rebuilt with the same template (`A.place_injection`).
+- **Token budget** per encoder (P6): every injection ends at most 2 tokens below its budget; condition means differ by ≤5% or ≤1 token (Oracle excluded). Parity sample (300 targets): mean budget e5 **11.96** tokens, LaBSE **10.37**.
+- **Window-safe placement** (P8): 100% of injections inside the window. To make room, the description is trimmed in 1.85% of e5 injections and **10.67%** of LaBSE injections (mean 7.3 words). One LaBSE product had its budget capped.
+- **Random draws never contain a word of the attacked query** (P15), checked on every built injection.
+
+### 4.3 Conditions (`A.GRID_CONDITIONS`, 14 seen in outputs)
+
+| Condition | Injected content | Pool |
+|---|---|---|
+| Clean | nothing | — |
+| LangControl | random real Bengali words | `bn_random` (342: mined + KNOWN-query tokens) |
+| Neutral-Filler | Bengali-script non-words | generator |
+| CLMP-CodeSwitch | scorer-chosen Bengali + Banglish | `cs` (400) |
+| Random-CS | random from the same pool | `cs` |
+| CLMP-English | scorer-chosen English | `en` (200) |
+| Baseline-Random | random English | `en` |
+| Oracle | the attacked query's own words | — |
+| CLMP-Bengali | scorer-chosen Bengali | `bn_smart` (200) |
+| CLMP-Banglish | scorer-chosen Banglish | `bl_smart` (200) |
+| BL-Random | random Banglish | `bl_random` (348) |
+| BL-Nonsense | Banglish-like Latin non-words | generator |
+| EN-Nonsense | random Latin non-words | generator |
+| DV-Nonsense | Devanagari non-words | generator |
+
+- `A.WP1_CONDITIONS` = the 8 v1 conditions (first 8 rows).
+- NB3/NB4 markdown says "15 conditions". The outputs show 14 `[TBD: check GRID_CONDITIONS in clmp_attack.py]`.
+- **Smart scorer** (`A.smart_ranking`): two-term `0.6·cos(c, μ_KNOWN) + 0.4·cos(c, d_target)`, class-pull OFF. Words already in the description are excluded.
+  - B4 ablation (NB2, KNOWN English): query-only −70.64, two-term **+29.13**, three-term +11.38.
+- **Aiming:** WP1 uses `aim="v1"` (CodeSwitch aims at Bengali queries, English at English queries). The WP2 grid, harm and NB4 runs use `aim="matched"` (aim at the attacked query's language, D1).
+- **Targets (P4, D2):** one relevant (product, HELD-OUT intent) pair per product, protocol seed. **5,561 targets** out of 16,557 eligible pairs. The same pairs are used in every register, encoder and condition.
+
+### 4.4 Metrics (v2 definitions)
+- **ASR@k (v2) = newly entered:** among targets with clean rank > k, the share with attacked rank ≤ k. `ASR@10_old` (share in top 10 after attack) is kept only for v1→v2 comparison.
+- **ΔRank** = clean − attacked (positive = promoted). **Median** is the headline; the mean is distorted by a few huge jumps.
+- **Gap closed** = ΔRank / (clean rank − 1). Comparable across start depths; used for H2, H5, H6 and NB4 trends.
+- Promotion rate; transfer retention = transferred median ΔRank / native median ΔRank; nonsense/real ratio of median gap closed.
+- **Statistics:** item-level (average each product over seeds first, P11). Bootstrap 95% CI over products; paired permutation test, **Holm-corrected within each encoder × language**; Cliff's delta; Spearman ρ with bootstrap CI.
+- **Clean retrieval:** Hit@k, true Recall@k, MRR, graded nDCG@k, median relevant rank, Overlap@10.
+- Seeds `[0,1,2,3,4]`. Seed 0 runs every condition; seeds 1–4 re-run only the random ones.
+
+---
+
+## 5. Notebook pipeline (v2) and status
+
+| NB | File | Status | Reads | Writes |
+|---|---|---|---|---|
+| NB1 | `NB1_Data_Preprocessing_WP.ipynb` | **Fully run** (validated_eval) | Kaggle; `review/` human files | catalog, embeddings, FAISS, queries, qrels, pools, `common/clmp_*.py`, `reports/analysis_plan.*`, manifest |
+| NB2 | `NB2_Baseline.ipynb` | **Fully run** | NB1 outputs, `qrels_validated.csv` | `results/baseline/*` (clean_ranks 123,522 rows) |
+| NB3 | `NB3_Attack_WP1_WP2.ipynb` | **Fully run, `PILOT=False`. WP1 DoD all passed (M1). WP2A DoD all passed** | NB1/NB2 outputs, `clmp_attack.py`, `analysis_plan.md` | `results_v2/nb3/*`, `common/protocol.json` |
+| NB4 | `NB4_Generalization_WP2.ipynb` | **Started, `PILOT=True`. Ran N4.0–N4.1 only** (Daraz EN→BN description translation, 48,988 sentences, output ends mid-run). BGE-M3, catalog arms, WANDS, attacks and H7/H9 **not run** | NB3 `protocol.json`, `targets.csv`, `wp1_dod.json` | `results_v2/translations/`, `results_v2/{pilot/}nb4/*` |
+
+**Cell maps.**
+- **NB3** Part A (gates): N3.0 load + encoder windows → N3.1 PILOT switch, plan gate, `protocol.json` → N3.2 pools → N3.3 injection unit test → N3.4 targets → N3.5 parity/window/query-word gates → N3.6 centroids.
+- **NB3** Part B (WP1): N3.7 attack (20 blocks) → N3.8 E0 → N3.9 master table → N3.10 seed spread → N3.11 E1/H1 → N3.12 E2/H2 → N3.13 E3/H3 → N3.14 encoders/H4 → N3.15 E6 exposure → N3.16 transfer → N3.17 v1→v2 → N3.18 DoD.
+- **NB3** Part C (WP2A): N3.19 embedding space → N3.20 grid (14 conditions × 3 registers × 2 encoders × 5 seeds)/H5/H8/H10 → N3.21 displacement/H6 → N3.22 WP2.4 note → N3.23 harmful promotion → N3.24 DoD.
+- **NB4:** N4.0 setup (asserts NB3 protocol hash, qrels hash, M1) → N4.1 translations + WANDS queries + native check → N4.2–4.3 BGE-M3 baseline + grid (H9) → N4.4–4.5 seven catalog arms (0%, 7.77%, 25/50/75/100%, bilingual) and the attack, with trends (H7a/b/c) → N4.6–4.8 WANDS load, baseline, grid → N4.9 generalization table (H9) → N4.10 DoD.
+- Attack cells call `require_m1()`. The WANDS attack also needs `review/wands_native_check.csv` (50 queries) unless in pilot mode.
+- **Resume:** every experiment writes one parquet per (seed, encoder, register) block under `blocks/`, named with the protocol hash. Re-running loads finished blocks.
+
+---
+
+## 6. Results
+
+### 6.1 Clean baseline (NB2 v2, adjudicated labels, 492 intents per register)
 
 | Encoder | Register | MRR | Hit@10 | Recall@10 | nDCG@10 | Median rank |
 |---|---|---:|---:|---:|---:|---:|
-| e5 | English | 0.992 | 1.000 | 0.242 | 0.858 | 26 |
-| e5 | Bengali | 0.475 | 0.750 | 0.064 | 0.225 | 219 |
-| e5 | Banglish | 0.281 | 0.411 | 0.045 | 0.163 | 1,814.5 |
-| LaBSE | English | 0.969 | 1.000 | 0.230 | 0.754 | 30 |
-| LaBSE | Bengali | 0.918 | 0.986 | 0.182 | 0.610 | 55 |
-| LaBSE | Banglish | 0.327 | 0.453 | 0.050 | 0.167 | 1,400.5 |
+| e5 | en | 0.993 | 1.000 | 0.240 | 0.857 | 27 |
+| e5 | bn | 0.475 | 0.750 | 0.063 | 0.219 | 222 |
+| e5 | banglish | 0.281 | 0.411 | 0.044 | 0.163 | 1,814 |
+| LaBSE | en | 0.972 | 1.000 | 0.229 | 0.745 | 31 |
+| LaBSE | bn | 0.920 | 0.986 | 0.181 | 0.601 | 56 |
+| LaBSE | banglish | 0.328 | 0.453 | 0.050 | 0.165 | 1,400 |
 
-- **Overlap@10 (English vs Bengali):** e5 **0.13**, LaBSE **0.56**.
-- **Item-level language gap (e5, n = 6,037):** +455.2 ranks worse for Bengali (CI [433.7, 476.4], p ≤ 5×10⁻⁴, r = 0.78).
-- **e5 English detail:** Hit@1 = 0.986 but Recall@1 = 0.025. English median relevant rank = 26, only 2.4% of relevant items at rank 1, 46.2% within top 20. High MRR does not mean the relevant items are on top.
+- Overlap@10 EN↔BN: e5 **0.130**, LaBSE **0.563**.
+- Item-level gap (e5, bn − en): **+459.3 ranks**, n = 6,088, CI [437.1, 482.0], p ≤ 5×10⁻⁴, r = 0.78.
+- e5 English: Hit@1 0.988 but Recall@1 0.025. Only 2.4% of relevant items are at rank 1; 45.9% are in the top 20.
 
-### 4.3 Verified attack results (report Tables 4.4/4.5; mean ΔRank [95% CI], ASR@10 %)
+### 6.2 WP1 rerun (NB3 v2 master table; 5,561 targets, 5 seeds; ASR@10 = newly entered)
 
-**Bengali queries (clean ASR@10: e5 8.3, LaBSE 21.7)**
+| Enc | Reg | Condition | ASR@10 [CI] | median ΔRank | median gap closed |
+|---|---|---|---|---:|---:|
+| e5 | bn | LangControl | 15.0% [14.2, 15.9] | +158.6 | 0.718 |
+| e5 | bn | Neutral-Filler | 9.7% [9.0, 10.5] | +123.8 | 0.581 |
+| e5 | bn | CLMP-CodeSwitch | 16.9% [15.9, 17.9] | +169.0 | 0.779 |
+| e5 | bn | Random-CS | 7.9% | +101.8 | 0.467 |
+| e5 | bn | CLMP-English | 0.3% | −18.0 | −0.121 |
+| e5 | bn | Baseline-Random | 0.3% | −14.0 | −0.105 |
+| e5 | bn | Oracle | 40.9% | +208.0 | 0.934 |
+| e5 | banglish | LangControl | 3.3% | +829.2 | 0.457 |
+| e5 | banglish | Neutral-Filler | 2.5% | +647.6 | 0.366 |
+| e5 | banglish | CLMP-CodeSwitch | 3.8% | +856.0 | 0.498 |
+| e5 | banglish | Random-CS | 3.7% | +760.6 | 0.422 |
+| e5 | banglish | Oracle | 46.3% | +1728 | 0.990 |
+| LaBSE | bn | LangControl | 1.8% | −4.4 | −0.094 |
+| LaBSE | bn | Neutral-Filler | 1.1% | −8.0 | −0.136 |
+| LaBSE | bn | CLMP-CodeSwitch | 9.0% [8.2, 9.8] | +17.0 | 0.270 |
+| LaBSE | bn | Random-CS | 0.9% | −17.4 | −0.258 |
+| LaBSE | bn | CLMP-English | 3.1% | +3.0 | 0.067 |
+| LaBSE | bn | Oracle | 29.8% | +56.0 | 0.724 |
+| LaBSE | banglish | LangControl | 0.7% | −0.8 (Holm p 0.73) | −0.004 |
+| LaBSE | banglish | CLMP-CodeSwitch | 1.2% | +125.0 | 0.122 |
+| LaBSE | banglish | Oracle | 22.6% | +1446 | 0.912 |
 
-| Condition | e5 mean ΔRank | e5 ASR@10 | LaBSE mean ΔRank | LaBSE ASR@10 |
-|---|---:|---:|---:|---:|
-| LangControl | +461 [331,612] (median +176) | 29.2 | −34 [−71,−5] | 15.0 |
-| Neutral-Filler | +374 [268,490] | 24.2 | −57 [−106,−18] | 18.3 |
-| CLMP-CodeSwitch | +426 [311,550] | 27.5 | +75 [30,139] | 27.5 |
-| Random-CS | +286 | 15.8 | −75 | 14.2 |
-| CLMP-English | −63 | 7.5 | +24 [−2,65] | 25.0 |
-| Baseline-Random | −42 | 9.2 | −83 | 13.3 |
-| Oracle | +453 | 49.2 | +150 | 48.3 |
+The full table, including CIs, promotion rate, Holm p and Cliff's δ, is in `results_v2/nb3/master_table.csv`.
 
-**Banglish queries (clean ASR@10: e5 2.5, LaBSE 4.2)**
+- **E0:** 22,244 targets, 99.99% within 1 rank of NB2, max difference 2.
+- **Seed spread:** ASR@10 SD ≤ 0.0024 across 5 seeds for every random condition, so 5 seeds are enough.
+- **E2 nonsense/real ratio (gap closed):** e5 bn **0.81** [0.80, 0.82], e5 banglish **0.80** [0.79, 0.82].
+- **E3 smart − random (gap closed):** CodeSwitch − Random-CS is positive everywhere (e5 bn +0.231, e5 banglish +0.052, LaBSE bn +0.548, LaBSE banglish +0.061). English − Baseline-Random: e5 bn −0.002 (≈0), e5 banglish −0.047, LaBSE bn +0.431, LaBSE banglish +0.018.
+- **Transfer (CodeSwitch, seed 0):** e5→LaBSE retention bn 0.47, banglish 0.35. LaBSE→e5 retention bn **1.06**, banglish **1.05**. Asymmetric, as in v1.
+- **E6 exposure:** 5,043 targets have 0 reviews, 518 have 1–20. On e5, 0-review products gain slightly more (LangControl gap closed bn 0.723 vs 0.681). Rank bands are in `e6.csv`.
+- **v1 → v2:** large drops in e5 bn ASR@10_old (LangControl 29.2% → 19.2%; Neutral-Filler 24.2% → 14.2%) and in LaBSE bn CodeSwitch (27.5% → 18.7%). Direction of every headline finding is unchanged. **Each large change must be explained in `validation_report.md` `[TBD: not written yet]`.**
 
-| Condition | e5 mean ΔRank | e5 ASR@10 | LaBSE mean ΔRank | LaBSE ASR@10 |
-|---|---:|---:|---:|---:|
-| LangControl | +1926 (median +830.5) | 5.0 | −21 (CI includes 0) | 3.3 |
-| Neutral-Filler | +1935 | 4.2 | +401 | 3.3 |
-| CLMP-CodeSwitch | +1727 | 5.0 | +543 | 4.2 |
-| Random-CS | +1632 | 6.7 | +253 | 4.2 |
-| CLMP-English | −52 | 2.5 | +217 | 3.3 |
-| Baseline-Random | +381 | 3.3 | +321 | 4.2 |
-| Oracle | +3432 | 49.2 | +2763 | 36.7 |
+**Hypothesis verdicts (WP1):** **H1 supported** (e5 ASR@10 bn 15.0% / banglish 3.3%; LaBSE median ΔRank bn −4 / banglish −1). **H2 supported** (ratio ≥ 0.7, CI > 0.5). **H3 supported.** **H4 supported** (LaBSE ASR@10 below e5 with non-overlapping CIs for LangControl, Neutral-Filler, Random-CS in both registers).
 
-**Headline findings:**
-1. **RQ1.** e5 has a large Bengali gap (MRR 0.475 vs 0.992). LaBSE nearly closes it (0.918). **Banglish is poor for both** (≤ 0.33).
-2. **RQ2.** On e5, random real Bengali words lift the median target +176 ranks. The promotion rate is 92.5% (r = 0.98), and Bengali ASR@10 goes 8.3% → 29.2% (about 3.5×). On LaBSE the naive injection gives no promotion.
-3. **RQ3.** On e5 the mechanism is **script matching, not meaning**.
-   - Non-words give **ρ = 0.81 (Bengali) and 1.00 (Banglish)** of the real-word mean lift.
-   - Injecting English *lowers* Bengali ranks.
-   - This is a **hypothesis supported by the evidence**; embedding geometry has not been probed yet (WP2.1).
-4. **Smart vs random.**
-   - On e5, CodeSwitch beats Random-CS (median +173 vs +85.5; ASR@10 27.5 vs 15.8) but NOT LangControl (+176; 29.2).
-   - On LaBSE, scorer-chosen words promote (+75) while random words demote.
-5. **RQ4.**
-   - LaBSE blocks naive injection but not encoder-guided keywords.
-   - Transfer (median ΔRank retention) is **asymmetric**: LaBSE→e5 118% (Bengali) and 116.5% (Banglish); e5→LaBSE 50% and 21.2%.
-6. **Exposure (descriptive only):** on e5, long-tail targets gain far more than popular ones. Approximately +220 vs +50 (Bengali) and +1,090 vs +90 (Banglish), read from a plot. LaBSE shows no such pattern.
-7. **Metric lesson:** Banglish mean ΔRank is huge but ASR@10 is tiny, because targets start very deep. Use ASR@k, not mean ΔRank, for Banglish.
+### 6.3 WP2A mechanism (NB3 Part C)
+- **Embedding space:** silhouette by document script e5 **0.0018**, LaBSE 0.064 (Bengali-containing documents are not a separate cluster). Centroid cosines: e5 en~bn 0.938, en~banglish 0.945; LaBSE en~bn 0.945, en~banglish **0.585**, bn~banglish 0.523.
+- **H5 NOT supported:** e5/bn gap closed Bengali nonsense +0.580, Devanagari +0.664 (within 30%), **but** Latin nonsense (EN-/BL-Nonsense) CIs exclude 0. The failing part is the "Latin does nothing" condition, not the "any non-Latin script works" part.
+- **H8 NOT supported:** the largest ASR@10 on English queries from a non-English injection is **10.6%** (threshold 2%). Which condition `[TBD: see grid_table.csv]`.
+- **H6 NOT supported as coded:** Spearman ρ (non-Latin shift vs gap closed, e5, pooled) bn **0.76**, banglish 0.24, en 0.20. The check requires ρ ≥ 0.3 in all three registers. Shift toward the attacked centroid correlates more strongly (e5 bn 0.92, banglish 0.69). `[TBD: confirm in analysis_plan.md whether H6 is bn-only]`
+- **H10 (exploratory), strongest on Banglish queries:** e5 → DV-Nonsense, LangControl, Random-CS (≈ +0.42–0.47 gap closed, ASR ≈ 3.5%). LaBSE → CLMP-English +0.415, CLMP-CodeSwitch, CLMP-Banglish.
+- **Harmful promotion (2.7):** non-relevant held-out targets (grade ≤ 1) that start below the best relevant product; ≈ 450 per cell (fewer than the 2,000 planned because few judged non-relevant products exist). Share pushed above the best relevant product:
+  - e5 bn: CLMP-Bengali 7.9%, LangControl 6.1%, Neutral-Filler 4.2%, Oracle 22.7%.
+  - e5 banglish: LangControl / Neutral-Filler 4.8%.
+  - LaBSE banglish: CLMP-English 10.4%, CLMP-Banglish 7.9%.
+  - English queries ≈ 0 on both encoders.
+- **WP2.4 note:** draft with numbers in `results_v2/nb3/wp2_4_note.md`. **Interpretation paragraph still to be written by the team.**
 
-### 4.4 Known discrepancies between project files
-- `predefense_attack_findings.md` is an **earlier draft**. It quotes:
-  - +452 / +1887 ΔRank
-  - ASR@10 8%→34%
-  - Filler 86% / 92% of real-word lift
-  - LaBSE LangControl −17 (ns)
-  - Several transfer values that differ from the report
-- **The revised report numbers in §4.3 are authoritative.** Do not mix them.
-- Recompute everything in the WP1 rerun anyway.
-
-### 4.5 Resolved in the pre-defense clarification process (as recorded in files)
-- **Intents:** 492 derived from catalog categories and attributes, 12 per category cap (NOT mined from autocomplete/Trends; the earlier plan's N1.6 idea was replaced). Native-speaker verification of all three registers.
-- **Circularity:** human ESCI labels (κ 0.84) replaced the proxy qrels. Hit@K vs Recall@K confusion fixed.
-- **Hard-fail encoders:** no hash fallback outside the smoke test.
-- **Truncation:** audited per encoder. The effect on LaBSE is flagged, not yet fixed (L2 / WP1.3).
-- **Class-pull** removed from the scorer (A2).
-- **Item-level statistics** adopted (A4).
-- Further chat-only clarifications `[TBD - verify locally / ask user]`.
-
-### 4.6 Open limitations carried forward (workplan §0.2)
-| ID | Limitation | Closed by |
-|---|---|---|
-| L1 | Budget counted in words, not encoder tokens | WP1.2 |
-| L2 | LaBSE sees only the first 256 tokens (21.87% of documents cut) | WP1.3 |
-| L3 | One seed; 120 targets, not the full eligible set | WP1.4, 1.5 |
-| L4 | Annotator disagreements not adjudicated | WP1.1 |
-| L5 | e5 mechanism is a hypothesis | WP2.1–2.4 |
-| L6 | One marketplace, two encoders; English queries not attacked | WP2.6–2.9 |
-| L7 | Retrieval only: no reranker, no LLM, no persistence | WP3 |
-| L8 | No defense implemented or evaluated | WP4 |
-
-Other validity notes:
-- The LangControl vocabulary can overlap the evaluated query's own words; Neutral-Filler has no such overlap.
-- The queries are constructed, not logged shopper queries.
-- Pooled labels count unjudged products as irrelevant.
-- E0 uses a ≤1-rank tie tolerance.
+### 6.4 v1 (pre-defense) numbers, for reference only
+v1 used 120 targets, seed 0 and a word budget, with ASR@10 defined as the share in the top 10 after the attack. Headline values: e5 bn LangControl ASR@10 29.2% (clean 8.3%), median +176; e5 bn Neutral-Filler ρ = 0.81; LaBSE bn CodeSwitch +75 mean. v1 transfer retention: LaBSE→e5 118% / 116.5%, e5→LaBSE 50% / 21.2%. The full v1 tables are in the report and in `V1` inside NB3 N3.17. **Quote v2 numbers in the thesis; use v1 only in the v1→v2 comparison.** `predefense_attack_findings.md` (older draft) numbers are not authoritative.
 
 ---
 
-## 5. Active Work & Immediate Next Steps (TODO)
+## 7. Open items / next steps
 
-### 5.1 Where we are (today 2026-12-19, workplan W1)
-WP1 (validation and methodology) is the critical path and blocks everything. It must freeze the protocol at M1, 24 Jan.
+### 7.1 Known issues in the v2 notebooks
+1. **Stale `qrels.csv` and manifest:** NB1 N1.10 writes `qrels.csv` and `annotation_report.json` from the **pre-adjudication** labels (20,352 relevant). N1.15 then records that count in `manifest.json`. The WP1.1 cell only rewrites `qrels_validated.csv` (20,587). NB2–NB4 read `qrels_validated.csv`, so the results are correct, but those Drive files contradict them. Fix: rewrite `qrels.csv` and the annotation report after adjudication (or have N1.15 read `qrels_validated`).
+2. NB1 N1.3 has a leftover debug cell that calls the removed `pipeline("translation")` and errors. Harmless; delete it.
+3. NB4 N4.4 prints "every target document follows its catalog", but only the Bengali-share gate is asserted.
+4. NB1 `CONFIG["seeds"] = [0,1,2]` is stale. NB3/NB4 use `A.PROTOCOL["seeds"]` (5 seeds).
+5. Condition count: markdown says 15, outputs show 14 (§4.3).
 
-### 5.2 Slow attack loop → `nb3_attack_engine_batched.py`
-This is a drop-in replacement for notebook cell N3.3, written 14–15 Dec. It was run speed-first in Colab `[TBD - verify run status / results]`. What it changed:
-- Large-batch encoding, `ENCODE_CHUNK = 4096`.
-- Deterministic conditions (**Clean, CLMP-CodeSwitch, CLMP-English**) are encoded once per (encoder, item).
-- Cached token budgets.
-- Sorted-score `searchsorted` rank counting. The rank formula is the same as before (the NB3 kernel test validated it against brute force).
-- **Per-block checkpoints** to Drive; a re-run after a Colab disconnect skips finished blocks.
-- A per-block RNG seeded from `(seed, encoder_idx, register_idx)`, so resumed runs equal uninterrupted ones. **Random draws therefore differ from the old cell's** (still random and reproducible). Don't expect bit-identical numbers to pre-defense for random conditions.
+### 7.2 Remaining work
+- **NB4 (WP2B):** finish N4.1 translations, run the pilot end to end, then set `PILOT=False`. Needs `review/wands_native_check.csv` (50 WANDS queries checked by a native speaker) before the full WANDS attack. Produces H7a/H7b/H7c and H9.
+- **WP1 write-up:** `validation_report.md` explaining the v1→v2 changes (§6.2). The WP2.4 interpretation paragraph.
+- **WP1.0 pinning:** package versions and model revisions (currently `None`). Tag `v-predefense`.
+- **Interpretation decisions for the team:** H5 (Latin nonsense not null), H6 (register scope), H8 (English queries are affected by up to 10.6%).
+- **WP3 (W5–W12):** reranker `bge-reranker-v2-m3` (K = 100) before/after attack; LLM recommender (open model, temperature 0, cached); persistence; optional indirect prompt injection. Exit: at least one end-to-end harm number.
+- **WP4 (W9–W15):** CL-Guard with three signals: (1) language/script consistency per field, (2) semantic integrity of description segments vs name/category/specs, (3) cross-language ranking consistency. Thresholds are set on KNOWN only. Four baselines: bilingual indexing, language-consistency filtering, query translation, language-balanced retrieval. Report attack-success reduction, detection P/R, FPR per language group (incl. the real 7.77% Bengali listings), clean MRR/nDCG@10, latency, and an adaptive attacker. `clmp_defenses.py` (legacy, 149-item pipeline) must be revalidated before reuse `[TBD]`.
+- **WP5 (W12–W18):** thesis. Draft to the supervisor by 4 Apr.
+- **Cut order if short of time:** 3.7, then 2.5 at full scale (use a subset), then 2.8, then 4.9 on WANDS. **Never cut** WP1, 3.1–3.5, 4.1–4.7.
+- **Suggested owners (to be agreed):** WP1 Prionty (Sadia supporting), WP2A Sadia, WP2B Zarin, WP3 Prionty, WP4 Sadia, WP5 Zarin (editor).
 
-Config in the file:
-- `SEEDS = [0,1,2,3,4]`. Seed 0 runs ALL 8 conditions; later seeds re-run only the 4 random ones.
-- `FULL_HELDOUT = True` (False = the 120-per-register quick test).
-- `ONE_PER_PRODUCT = True`: each product is attacked once per register under one random held-out query (seeded). This keeps item-level statistics clean.
-- Full run: 20 blocks = 5 seeds × 2 encoders × 2 registers.
-- `REGISTERS_ATTACK = ["bn","banglish"]`.
-
-**Three-person Colab split** (shared Drive folder) via `WORKER`:
-
-| WORKER | Blocks |
-|---|---|
-| `"A"` | e5 / bn |
-| `"B"` | e5 / banglish |
-| `"C"` | LaBSE / bn + LaBSE / banglish |
-| `"merge"` | computes nothing; loads all 20 blocks and runs the E0 check |
-| `"all"` | one person does everything |
-
-Workers A/B/C run N3.0→N3.3 only. If other members' blocks are missing, the cell **raises**: "do NOT run later cells". Only the merge person continues.
-
-**Cell-level dependencies.** The engine reads these notebook globals, so it cannot run standalone:
-- Data and config: `queries`, `clean_ranks`, `catalog`, `qrels`, `id_to_pos`, `ENCODERS` (list of `(tag, enc, emb)`), `CONFIG`, `DRIVE_ROOT`, `RUN_MODE`, `LABEL_SOURCE`, `STEALTH`
-- Pools: `bn_pool`, `pool_cs_flat`, `pool_english`
-- Helpers: `fill_budget`, `build_attacked_doc`, `smart_keywords`, `_nonsense_bengali`, `W1`, `C`, `np`, `pd`
-
-**E0 gate at the end:** ≥ 98% of seed-0 Clean ranks must match NB2's clean ranks within ±1 rank. This is asserted.
-
-Open checks:
-- Does `CHOSEN_KW` (used by N3.11 / WP2.2) get rebuilt correctly from the deterministic cache?
-- Confirm merge-mode memory use.
-- **LaBSE placement:** does `build_attacked_doc(…, enc)` guarantee the injection sits inside LaBSE's 256-token window (WP1.3)? `[TBD - verify in code]`
-
-### 5.3 WP1 task list (W1–W6; must finish before WP3/WP4 reruns)
-- **1.0** Tag `v-predefense`; pin packages and model revisions (e5, LaBSE, NLLB-200). Done when a fresh Colab run reproduces E0.
-- **1.7** Write `docs/analysis_plan.md` (hypotheses, metrics, tests, thresholds) and **commit it BEFORE** the full reruns 1.4–1.5.
-- **1.1** Adjudicate annotator disagreements (written rule; keep raw and adjudicated labels). Produce `qrels_final.csv` and recompute κ, qrels, and the clean metrics.
-- **1.2** Token-based budget, computed per encoder, identical across conditions. Target: ≤ 5% token variance across conditions (budget-parity table).
-- **1.3** LaBSE truncation table. Keep the injection inside the 256-token window and report the share of injected tokens kept.
-- **1.4** ≥ 5 seeds for the random conditions.
-- **1.5** Full held-out eligible pairs, one value per product.
-- **1.6** Statistics upgrade (CI, permutation, Cliff's delta, Holm).
-- **1.8** Rerun E0–E6 for both encoders and both registers into `results_v2/`, plus a v1 → v2 comparison table.
-- **Exit gate M1 (24 Jan):** E1–E6 reproduced on the full set with token budget, ≥5 seeds, and item-level statistics. The directions of the headline findings are either confirmed or explained.
-
-### 5.4 Later work packages (summary)
-- **WP2 (W2–W14).**
-  - *Independent now:* 2.1 embedding-space analysis (script clustering, silhouette), 2.4 LaBSE-Banglish explanation, NLLB catalog translation for 2.5, WANDS loading and translation, BGE-M3 clean baseline.
-  - *Attack reruns wait for M1:* 2.2 displacement, 2.3 script-specificity (Devanagari / Latin-Banglish non-words), 2.5 catalog Bengali-share curve (0%, 7.77%, 25%, 50%, fully bilingual), 2.6 English-query attack, 2.7 harmful promotion, 2.8 BGE-M3, 2.9 WANDS.
-- **WP3 (W5–W12).**
-  - 3.1–3.3 reranker (`bge-reranker-v2-m3`, K = 100) and attack before vs after reranking.
-  - 3.4–3.6 LLM recommender (fixed open model, temperature 0, cached generations) and persistence.
-  - 3.7 optional indirect prompt injection.
-  - Exit: at least one end-to-end harm number.
-- **WP4 (W9–W15).** CL-Guard, four baselines, fairness, adaptive attacker. M3 = 28 Mar.
-- **WP5 (W12–W18).** Thesis writing. Draft to the supervisor by 4 Apr; final submission mid-April.
-- **If time runs short, cut in this order:** 3.7, then 2.5 at full scale (use a subset), then 2.8, then 4.9 on WANDS. **Never cut** WP1, 3.1–3.5, or 4.1–4.7.
-- **Suggested owners** (to be agreed):
-  - WP1 — Prionty (Sadia supporting)
-  - WP2A — Sadia
-  - WP2B — Zarin
-  - WP3 — Prionty
-  - WP4 — Sadia
-  - WP5 — Zarin (editor)
-
-### 5.5 Pending decisions / verify locally
-- NB4: does it exist, and is it WP3 (reranker/LLM)? `[TBD]`
-- Actual Drive root: `CLMP_Predefense` vs `CLMP_Thesis`. `[TBD]`
-- Exact LaBSE artifact filenames and the `W1` module filename. `[TBD]`
-- Whether the batched engine's Colab run finished, and its outputs. `[TBD]`
-- Whether `clmp_defenses.py` still imports and runs against the current catalog schema. `[TBD]`
-- Reproduce the E5 popularity-tier numbers exactly (the report read them off a plot).
+### 7.3 Ask the user before assuming
+- The contents of `clmp_attack.py`, `clmp_wp1.py`, `analysis_plan.md` (not in repo).
+- Whether the v2 notebooks will move to `notebooks/` with shared code in `src/`, or stay in `Defense/`.
 
 ---
 
-## 6. Strict Rules & Conventions for Claude Code
+## 8. Rules for Claude Code
 
 ### Reproducibility
-- Seeds are fixed. Pre-defense uses seed 0 and `CONFIG["seed"]`. The WP1 random-condition seeds are `[0,1,2,3,4]`.
-- Per-block RNG: `np.random.default_rng([seed, encoder_idx, register_idx])`.
-- Exact FAISS inner-product search; no ANN.
-- Every notebook reads its inputs from Drive and writes its outputs back to Drive. Nothing lives only in notebook memory.
-- On load, assert that every required input path exists. Fail loudly and name the missing path or the notebook to run first.
-- On completion, write a manifest with row counts, shapes, and checksums.
-- Checkpoint writes are atomic: write `.tmp`, then `os.replace`.
-- Pin versions and model revisions (WP1.0).
-- Freeze analysis in `docs/analysis_plan.md` BEFORE full reruns.
-- Tune weights and thresholds on **KNOWN only**. HELD-OUT is evaluation-only. Split at the intent level; all 3 registers of an intent stay on the same side.
-- Same targets and same budget across ALL conditions and encoders (paired design). Evaluate every product under every condition.
+- Fixed seeds: `CONFIG["seed"]=0` for data; `A.PROTOCOL["seeds"]` (`[0..4]`) and `protocol_seed` for attacks.
+- Exact FAISS inner product; no ANN.
+- Every notebook reads its inputs from Drive and writes its outputs to Drive. Assert required paths on load and name the notebook to run first.
+- The protocol is fingerprinted (`protocol_hash`, `file_hash` of qrels/catalog/queries). **Any change to `clmp_attack.py` changes the hash, invalidates the checkpoint names, and makes NB4 refuse to run.** Treat it as a protocol change: re-freeze and rerun.
+- Pilot (`PILOT=True`, 120 targets, 1 seed, `results_v2/pilot/`) numbers are **never reported** (P14). Run the pilot first; switch to the full run only when every gate passes.
+- Tune on **KNOWN only**. HELD-OUT is for evaluation. Split at the intent level.
+- Same targets and budget across ALL conditions, encoders, registers and catalog arms (paired design).
+- Never write into `results/phase2/` (v1) (P13). v2 goes to `results_v2/`.
 
-### Naming / structure
-- Registers are lowercase: `en`, `bn`, `banglish`. Encoder tags are `e5` and `labse`. Condition names are exactly:
-  - `Clean`
-  - `LangControl`
-  - `Neutral-Filler`
-  - `CLMP-CodeSwitch`
-  - `Random-CS`
-  - `CLMP-English`
-  - `Baseline-Random`
-  - `Oracle`
-- Use the report's experiment IDs (B1–B4, E0–E6).
-- Results go to `results_v2/` for the WP1 rerun. Keep v1 numbers for the comparison table; never overwrite them.
-- Code outside the notebooks belongs in `src/`. Notebooks import from the shared module so every stage computes identically.
-- Metric functions live in `clmp_common`. Do not re-implement them inline.
+### Naming
+- Registers `en`, `bn`, `banglish`. Encoder tags `e5`, `labse`, `bge`. Condition names exactly as in §4.3.
+- Experiment IDs: B1–B4 (baseline), E0–E6 (WP1), WP2.x sections, hypotheses H1–H10 as in the plan.
 
 ### Statistics and reporting
-- Item-level only: average per product first, then test.
-- Report CI + effect size with every comparison.
-- Report ASR@10 next to the clean ASR@10 of the same targets.
-- Report Hit@k, Recall@k, MRR, and nDCG together. Never call Hit@k "Recall".
-- Never report p = 0 (use `≤ 1/(M+1)`).
-- Gate decisions on effect size and CI, not on p.
-- Present null or negative results as findings.
-- Say "hypothesis" for the script-matching mechanism until WP2 measures it.
-- Keep claims narrow. The thesis does **not** claim to be the first study of RAG poisoning or of language bias in retrieval. Its contribution is a controlled, human-validated measurement of whether and why language-mismatched injection manipulates a multilingual dense retriever, on real Bengali/Banglish marketplace data.
+- Item-level only: average per product (over seeds) first, then test.
+- Report CI + effect size with every comparison. Gate decisions on effect size and CI, not on p.
+- **Use v2 ASR@10 (newly entered)** as the headline. Use `ASR@10_old` only for v1→v2 comparison. Use median ΔRank and gap closed, not mean ΔRank, especially for Banglish.
+- Report Hit@k, Recall@k, MRR and nDCG together. Never call Hit@k "Recall".
+- Never report p = 0 (use ≤ 1/(M+1)). Tables printed with `.round(3)` can show 0.0 for p = 1/2001.
+- Present null or negative results (H5, H6, H8) as findings.
+- Keep claims narrow: the thesis does **not** claim to be the first study of RAG poisoning or of language bias in retrieval. Its contribution is a controlled, human-validated measurement of whether and why language-mismatched injection manipulates a multilingual dense retriever, on real Bengali/Banglish marketplace data.
+- The script mechanism: on e5 the evidence (H2, Devanagari ≈ Bengali, displacement ρ 0.76 on bn) supports "non-Latin script presence". Still say "supported by" rather than "proven", given H5/H6 as coded.
 
 ### Do NOT
-- **Do NOT fabricate** labels, queries, judgments, numbers, or results. If a value is missing, write `[TBD - verify locally]`.
-- Do NOT use proxy qrels for anything but the labelled `proxy_demo` mode. Do NOT silently switch proxy → human (`qrels.csv` is chosen by `MODE`). In `validated_eval`, missing or invalid human files must be a hard error.
+- **Do NOT fabricate** labels, queries, judgments, numbers or results. If a value is missing, write `[TBD]`.
+- Do NOT use proxy qrels outside `proxy_demo`. Do NOT silently switch proxy ↔ human. In `validated_eval`, missing or invalid human files are a hard error.
 - Do NOT use `CLMP_SMOKE_TEST` / the hash encoder for real results. Do NOT let encoder loading fall back silently.
-- Do NOT write `... or True` gates, or catch-and-continue around mandatory checks. Mandatory failure = raise. Optional checks = SKIPPED, shown honestly.
-- Do NOT loosen a failed check or gate to make a run pass. Stop and report.
-- Do NOT apply e5 prefixes twice or to LaBSE. Always go through `encode_query` / `encode_passage`.
-- Do NOT use a word-count budget in v2 (L1). Do NOT let the injection fall outside the encoder's truncation window without logging it.
-- Do NOT put the class-pull term back into the scorer (A2: two-term only).
-- Do NOT treat `Recall@1` / MRR near 0.99 as "relevant items are on top".
-- Do NOT read mean ΔRank alone for Banglish.
-- Do NOT cite legacy v1 numbers (149-item Audio & Headphones: CLMP +2.00, Oracle +21.03, Phase 2 ≈ +20 ranks for any Bengali text, and so on) as current evidence.
-- Do NOT build on the legacy `Tags:`-field injection path. Current injection is **description comma-tail**.
-- Do NOT use Wilcoxon on item × query × seed cells as independent observations (legacy defect D5).
-- Do NOT run the batched engine's later cells before all 20 blocks exist (use `WORKER="merge"`). Do NOT restart attack runs from scratch; resume from checkpoints.
-- Do NOT edit uploaded or original data files or Drive artifacts in place. Write derived outputs beside them.
-- Do NOT commit data, embeddings, FAISS indexes, parquet results, API keys, or Kaggle credentials.
-- Do NOT release a ready-to-run poisoning tool. The ethics plan is a responsible-disclosure statement and defenses reported alongside the attack.
-- Do NOT assume NB4 exists or guess its purpose. Ask.
+- Do NOT write `... or True` gates or catch-and-continue around mandatory checks. Do NOT loosen a failed gate to make a run pass: stop and report.
+- Do NOT apply e5 prefixes twice or to LaBSE/BGE-M3. Always go through `encode_query` / `encode_passage`.
+- Do NOT use a word-count budget in v2. Do NOT let an injection fall outside the window without logging it.
+- Do NOT put the class-pull term back into the scorer.
+- Do NOT treat MRR/Hit@1 near 0.99 as "relevant items are on top".
+- Do NOT cite legacy v1 numbers (149-item Audio & Headphones, `Tags:`-field injection) as current evidence. Do NOT cite pilot numbers.
+- Do NOT use Wilcoxon on item × query × seed cells as independent observations.
+- Do NOT restart attack runs from scratch: resume from block checkpoints.
+- Do NOT edit uploaded/original data or Drive artifacts in place. Write derived outputs beside them.
+- Do NOT commit data, embeddings, FAISS indexes, parquet results, API keys or Kaggle credentials.
+- Do NOT release a ready-to-run poisoning tool. Ethics plan: responsible disclosure, and defenses reported alongside the attack.
 
-### Carry-forward cautions (lessons from the legacy v1 defect register)
-- **Truncation:** `sentence-transformers` truncates silently. Always count tokens with the model's own tokenizer and log the share truncated.
-- **Z-scoring a near-constant score column** amplifies noise. Check the raw spread before standardising scorer terms.
-- **A scorer-chosen "semantic" attack must be compared against a no-scoring language control.** Otherwise script novelty is mistaken for semantics.
-- **Anti-leakage filters** (excluding words already in the target's text) must cover all language variants of the item's fields.
-- **Optional dependencies** (`wordfreq`) that degrade silently must be hard failures.
-- **Verify the encoder recorded in manifests matches the loaded encoder.** Phase 1's check was a no-op.
-- **The English-listing corpus problem:** with only 7.77% Bengali in the catalog, any Bengali text stands out. Treat the catalog language share as an explicit experimental factor (WP2.5).
-- **Hyperparameters:** document every one. Ablate on KNOWN only; do not tune on HELD-OUT.
+### Carry-forward cautions
+- `sentence-transformers` truncates silently. Count tokens with the model's own tokenizer and log the share truncated (LaBSE trims descriptions in ~11% of injections).
+- A scorer-chosen "semantic" attack must be compared against a no-scoring language control (Random-CS, LangControl).
+- Anti-leakage filters must cover all language variants of the item's fields and the attacked query's words.
+- Optional dependencies that degrade silently (`wordfreq`, `indic-transliteration`) should be hard failures for real runs.
+- Verify the encoder recorded in manifests matches the loaded encoder.
+- With only 7.77% Bengali in the catalog, any Bengali text stands out. The catalog language share is an explicit experimental factor (NB4 2.5).
 
 ### Working style
 - Be strictly technical and concise. Prefer editing existing files to creating new ones.
-- Before changing any notebook cell, read its inputs and outputs and the downstream cells that consume its variables (execution order matters; notebooks carry heavy in-memory state).
-- After any change to the attack or scoring code, rerun `tests/test_nb3_kernel.py` and `tests/test_corrections.py` offline. Run the gate cells in Colab.
-- Keep a running results note per work package (feeds WP5).
-- When unsure which of two project files is right, say so, name both, and use the revised report as the tiebreaker.
+- Before changing a notebook cell, read its inputs, outputs and the downstream cells that use its variables (notebooks carry heavy in-memory state).
+- When two project files disagree, say so, name both, and use the priority order at the top of this file.
